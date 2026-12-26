@@ -1,3 +1,16 @@
+## 2.0.0
+
+First stable release for Mineral 5. It needs Dart 3.9 and generates code for `mineral` 5.3 and later 5.x versions.
+
+- Support `mineral` 5.3: projects, commands, events, providers and states compile with it
+- Exclude `.env` from Git in new projects. In a project created by an earlier version, add `.env` to `.gitignore`: it holds the token of the bot
+- Stop `create` when the directory is not empty, and the `make` commands when the file exists
+- Use the non privileged intents by default in new projects
+- Set up `hmr` 2 when HMR is enabled
+- Load command definitions from JSON files, and from the `commands` directory
+- Give each command group its name and its description
+- Name the events `on_<event>` by default
+
 ## 2.0.0-dev.7
 - Add `SubCommand` serialization
 - Prevent errors when no command definition was found
