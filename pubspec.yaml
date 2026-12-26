@@ -7,7 +7,7 @@ executables:
   mineral: cli
 
 environment:
-  sdk: ^3.5.3
+  sdk: ^3.9.0
 
 # Add regular dependencies here.
 dependencies:
@@ -15,14 +15,14 @@ dependencies:
   code_builder: ^4.10.1
   collection: ^1.19.0
   commander_ui: ^2.4.0
-  dart_style: ^2.3.7
+  dart_style: ^3.1.0
   mansion: ^0.1.0
-  mineral:
-    path: ../core
+  mineral: ^5.3.0
   path: ^1.9.0
   recase: ^4.1.0
   yaml: ^3.1.2
 
 dev_dependencies:
-  lints: ^4.0.0
-  test: ^1.24.0
+  lints: ^6.0.0
+  mineral_cache: ^3.0.0
+  test: ^1.28.0

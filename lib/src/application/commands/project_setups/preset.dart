@@ -1,117 +1,88 @@
-import 'dart:async';
-import 'dart:io';
+import 'package:mineral/api.dart';
+import 'package:mineral/contracts.dart';
 
-import 'package:dart_style/dart_style.dart';
-import 'package:mineral/utils.dart';
-import 'package:recase/recase.dart';
+typedef ProjectOptions = ({
+  String name,
+  String token,
+  bool useHmr,
+  LogLevel logLevel,
+});
 
 abstract interface class PresetContract {
   String get name;
 
   String get description;
 
-  FutureOr handle(List<String> arguments);
+  /// Empty directories created next to the files.
+  List<String> get directories;
+
+  /// Content of each file, keyed by its path from the project root.
+  Map<String, String> files(ProjectOptions options);
 }
 
-mixin CreateProjectTools {
-  final formatter = DartFormatter(pageWidth: 80);
+/// Every file of a project built from [preset].
+Map<String, String> projectFiles(
+  PresetContract preset,
+  ProjectOptions options,
+) => {
+  'pubspec.yaml': _pubspec(preset, options),
+  '.env': _environment(options, options.token),
+  '.env.example': _environment(options, 'your_token_here'),
+  '.gitignore': _gitignore,
+  ...preset.files(options),
+};
 
-  Future<Directory> createBlankProject(String projectName) async {
-    try {
-      final projectDir = Directory(projectName);
-      final srcDir = Directory('${projectDir.path}/lib');
+/// The `main.dart` of the presets that log a message when the bot is ready.
+const mainWithReadyListener = r'''
+import 'package:mineral/api.dart';
+import 'package:mineral_cache/providers/memory.dart';
 
-      await projectDir.create();
-      await srcDir.create(recursive: true);
+void main() async {
+  final client = ClientBuilder().setCache(MemoryProvider.new).build();
 
-      return Directory(projectName);
-    } catch (e) {
-      throw Exception('Failed to create project');
-    }
-  }
+  client.events.ready((Bot bot) {
+    client.logger.info('${bot.username} is ready! 🚀');
+  });
 
-  Future<void> createPubspec(
-      Directory projectRoot, PresetContract preset) async {
-    final pubspecFile = File('${projectRoot.path}/pubspec.yaml');
-
-    final Map<String, dynamic> yaml = {
-      'name': projectRoot.path.split('/').last,
-      'description': 'A ${preset.name.sentenceCase} mineral application.',
-      'version': '0.0.1',
-      'publish_to': 'none',
-      'mineral': {
-        'commands': {},
-      },
-      'environment': {'sdk': '\'>=3.3.0 <4.0.0\''},
-      'dependencies': {
-        'mineral': '^4.0.0-dev.6',
-        'mineral_cache': '^1.0.0-dev.3',
-      },
-      'dev_dependencies': {
-        'lints': '^2.0.0',
-        'test': '^1.21.0',
-      },
-    };
-
-    final buffer = StringBuffer();
-    yaml.writeAsYaml(buffer: buffer, payload: yaml.entries.toList());
-
-    await pubspecFile.create();
-    await pubspecFile.writeAsString(buffer.toString());
-  }
-
-  Future<void> createEnvironmentFile(
-      Directory projectRoot, bool useHmr, String token, String logLevel) async {
-    final environmentFile = File('${projectRoot.path}/.env');
-    final environmentFileExample = File('${projectRoot.path}/.env.example');
-
-    final baseBuffer = StringBuffer()
-      ..writeln('DART_ENV=development')
-      ..writeln('DISCORD_REST_API_VERSION=10')
-      ..writeln('DISCORD_WS_VERSION=10')
-      ..writeln('INTENT=3276799')
-      ..writeln('LOG_LEVEL=$logLevel');
-
-    final envBuffer = StringBuffer(baseBuffer.toString())
-      ..writeln('TOKEN=$token');
-
-    final exampleEnvBuffer = StringBuffer(baseBuffer.toString())
-      ..writeln('TOKEN=your_token_here');
-
-    await environmentFile.create();
-    await environmentFile.writeAsString(envBuffer.toString());
-
-    await environmentFileExample.create();
-    await environmentFileExample.writeAsString(exampleEnvBuffer.toString());
-  }
-
-  Future<void> createGitignore(Directory directory) async {
-    final file = File('${directory.path}/.gitignore');
-    final buffer = StringBuffer()
-      ..writeln('*.iml')
-      ..writeln('.dart_tool/')
-      ..writeln('.idea/')
-      ..writeln('build/')
-      ..writeln('pubspec.lock')
-      ..writeln('*.log');
-
-    await file.create();
-    await file.writeAsString(buffer.toString());
-  }
-
-  Future<void> runCommand(
-    String command,
-    List<String> arguments, {
-    FutureOr Function()? onSuccess,
-    FutureOr Function(Object)? onError,
-    Directory? rootDir,
-  }) async {
-    try {
-      await Process.start(command, arguments,
-          workingDirectory: rootDir?.path ?? Directory.current.path);
-      onSuccess?.call();
-    } catch (error) {
-      onError?.call(error);
-    }
-  }
+  await client.init();
 }
+''';
+
+String _pubspec(PresetContract preset, ProjectOptions options) =>
+    '''
+name: ${options.name}
+description: A ${preset.name.toLowerCase()} mineral application.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+${options.useHmr ? '\nhmr:\n  entrypoint: bin/main.dart\n' : ''}
+dependencies:
+  mineral: ^5.3.0
+  mineral_cache: ^3.0.0
+
+dev_dependencies:
+${options.useHmr ? '  hmr: ^2.1.0\n' : ''}  lints: ^6.0.0
+  test: ^1.28.0
+''';
+
+String _environment(ProjectOptions options, String token) =>
+    '''
+DART_ENV=development
+DISCORD_REST_API_VERSION=10
+DISCORD_WS_VERSION=10
+INTENT=${Intent.allNonPrivileged}
+LOG_LEVEL=${options.logLevel.value}
+TOKEN=$token
+''';
+
+const _gitignore = '''
+*.iml
+.dart_tool/
+.env
+.idea/
+build/
+pubspec.lock
+*.log
+''';
