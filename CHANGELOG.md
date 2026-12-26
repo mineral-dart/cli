@@ -3,7 +3,7 @@
 First stable release for Mineral 5. It needs Dart 3.9 and generates code for `mineral` 5.3 and later 5.x versions.
 
 - Support `mineral` 5.3: projects, commands, events, providers and states compile with it
-- Exclude `.env` from Git in new projects. In a project created by an earlier version, add `.env` to `.gitignore`: it holds the token of the bot
+- Exclude `.env` from Git in new projects. In a project created by a `2.0.0-dev` version, add `.env` to `.gitignore`: it holds the token of the bot
 - Stop `create` when the directory is not empty, and the `make` commands when the file exists
 - Use the non privileged intents by default in new projects
 - Set up `hmr` 2 when HMR is enabled
