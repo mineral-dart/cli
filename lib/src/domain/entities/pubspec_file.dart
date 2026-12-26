@@ -33,10 +33,7 @@ final class PubspecFile {
           ? join(Directory.current.path, rootLoc.replaceFirst('../', ''))
           : rootLoc.replaceAll('file://', '');
 
-      final dep = PubSpecDependency(
-        name: dependency['name'],
-        location: path,
-      );
+      final dep = PubSpecDependency(name: dependency['name'], location: path);
 
       dependencies.add(dep);
     }

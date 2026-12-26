@@ -12,7 +12,9 @@ final class Help implements CliCommandContract {
 
   @override
   Future<void> handle(
-      List<MineralCommand> commands, List<String> arguments) async {
+    List<MineralCommand> commands,
+    List<String> arguments,
+  ) async {
     final Map<String, List<MineralCommand>> commandBucket = {};
 
     for (final command in commands) {
@@ -76,9 +78,7 @@ final class Help implements CliCommandContract {
         ]);
       }
 
-      stringBuffer.writeAnsiAll([
-        AsciiControl.lineFeed,
-      ]);
+      stringBuffer.writeAnsiAll([AsciiControl.lineFeed]);
     }
 
     print(stringBuffer.toString());

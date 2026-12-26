@@ -22,36 +22,45 @@ final class Cli {
   Future<void> _loadRemoteCommands() async {
     final pubspecFile = File('pubspec.yaml');
     final pubspecContent = await pubspecFile.readAsYaml();
-    final pubspec =
-        PubspecFile.fromJson(Directory.current.path, pubspecContent);
+    final pubspec = PubspecFile.fromJson(
+      Directory.current.path,
+      pubspecContent,
+    );
 
     await pubspec.loadDependencies();
 
-    await Future.wait(pubspec.dependencies.map((dep) async {
-      final file = File('${dep.location}/pubspec.yaml');
-      final hasFile = await file.exists();
+    await Future.wait(
+      pubspec.dependencies.map((dep) async {
+        final file = File('${dep.location}/pubspec.yaml');
+        final hasFile = await file.exists();
 
-      if (hasFile) {
-        final content = await file.readAsYaml();
+        if (hasFile) {
+          final content = await file.readAsYaml();
 
-        if (content['mineral'] case YamlMap()) {
-          final depPubspec = PubspecFile.fromJson(dep.location, content);
-          await depPubspec.loadDependencies();
+          if (content['mineral'] case YamlMap()) {
+            final depPubspec = PubspecFile.fromJson(dep.location, content);
+            await depPubspec.loadDependencies();
 
-          if (depPubspec.mineral?.commands
-              case final List<MineralCommand> projectCommands) {
-            commands.addAll(projectCommands);
+            if (depPubspec.mineral?.commands
+                case final List<MineralCommand> projectCommands) {
+              commands.addAll(projectCommands);
+            }
           }
         }
-      }
-    }));
+      }),
+    );
   }
 
   Future<void> _runCommand(
-      List<String> arguments, MineralCommand command) async {
+    List<String> arguments,
+    MineralCommand command,
+  ) async {
     if (command.handle
         case final Function(
-            List<MineralCommand> commands, List<String> arguments) handle) {
+              List<MineralCommand> commands,
+              List<String> arguments,
+            )
+            handle) {
       await handle(commands, arguments.skip(1).toList());
       return;
     }
@@ -68,18 +77,22 @@ final class Cli {
 
   Future<void> _findCommandAndRun(List<String> arguments) async {
     final targetCommand = commands.firstWhere(
-        (command) => command.name == arguments.firstOrNull,
-        orElse: () => commands.firstWhere((command) => command.name == 'help'));
+      (command) => command.name == arguments.firstOrNull,
+      orElse: () => commands.firstWhere((command) => command.name == 'help'),
+    );
 
     return _runCommand(arguments, targetCommand);
   }
 
   void registerCommand(CliCommandContract command) {
-    commands.add(MineralCommand(
+    commands.add(
+      MineralCommand(
         name: command.name,
         description: command.description,
         handle: (commands, List<String> arguments) =>
-            command.handle(commands, arguments)));
+            command.handle(commands, arguments),
+      ),
+    );
   }
 
   Future<void> handle(List<String> args) async {
