@@ -66,7 +66,8 @@ final class MakeCommand implements CliCommandContract {
 
     final commandType = await _commander.select<CommandType>(
       'What type of command would you like to create ?',
-      options: [CommandType.declaration, CommandType.definition],
+      options: CommandType.values,
+      onDisplay: (type) => type.label,
       placeholder: 'search…',
     );
 
