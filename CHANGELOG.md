@@ -1,3 +1,7 @@
+## 2.0.1
+
+- Show `Declaration` and `Definition` in `make:command` instead of the names of the enum values
+
 ## 2.0.0
 
 First stable release for Mineral 5. It needs Dart 3.9 and generates code for `mineral` 5.3 and later 5.x versions.
