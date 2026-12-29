@@ -101,10 +101,10 @@ packages:
     dependency: "direct main"
     description:
       name: commander_ui
-      sha256: ec706d670777d990055d7941b2835e1f71984bebc42fdbdd5828459e98dfca8b
+      sha256: "05b1e596b5ff611b909aedbcdc080144f8d30a511f88b8d639f900f63bbcd1b2"
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.0"
+    version: "3.0.0"
   convert:
     dependency: transitive
     description:

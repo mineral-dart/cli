@@ -1,18 +1,22 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:commander_ui/commander_ui.dart';
+import 'package:commander_ui/prompt.dart';
 import 'package:mineral/contracts.dart';
 import 'package:mineral_cli/src/application/commands/project_setups/basic_preset.dart';
 import 'package:mineral_cli/src/application/commands/project_setups/hexagonal_preset.dart';
 import 'package:mineral_cli/src/application/commands/project_setups/preset.dart';
 import 'package:mineral_cli/src/application/commands/project_setups/slim_preset.dart';
+import 'package:mineral_cli/src/application/prompts.dart';
 import 'package:mineral_cli/src/domain/contracts/cli_command_contract.dart';
 import 'package:mineral_cli/src/domain/entities/cli_command.dart';
 import 'package:path/path.dart';
 import 'package:recase/recase.dart';
 
 final class CreateProject implements CliCommandContract {
+  final InlineCommander _commander;
+
+  CreateProject(this._commander);
+
   @override
   String get name => 'create';
 
@@ -21,69 +25,60 @@ final class CreateProject implements CliCommandContract {
 
   @override
   Future<void> handle(List<MineralCommand> _, List<String> arguments) async {
-    final commander = Commander(level: Level.verbose);
-
     final projectName =
         (arguments.firstOrNull ??
-                await commander.ask<String>(
+                await _commander.ask(
                   'Enter the project name :',
                   defaultValue: 'mineral_project',
-                  validate: (validator) => validator.notEmpty(
-                    message: 'The project name cannot be empty',
-                  ),
+                  validate: notEmpty,
                 ))
             .snakeCase;
 
     final directory = Directory(projectName);
     if (directory.existsSync() && directory.listSync().isNotEmpty) {
-      commander.error('The directory "$projectName" is not empty');
+      _commander.error('The directory "$projectName" is not empty');
       exitCode = 1;
       return;
     }
 
-    final token = await commander.ask<String?>(
-      'Enter your bot token :',
-      hidden: true,
-    );
+    final token = await _commander.password('Enter your bot token :');
 
-    final useHmr = await commander.swap(
+    final useHmr = await _commander.confirm(
       'Would you like to enable HMR ?',
       defaultValue: true,
     );
 
-    final logLevel = await commander.select<LogLevel>(
+    final logLevel = await _commander.select<LogLevel>(
       'Choose your log level',
       defaultValue: LogLevel.info,
       options: [
         for (final level in LogLevel.values)
           if (level != LogLevel.unknown) level,
       ],
-      onDisplay: (level) => level.name,
-      placeholder: 'search log level…',
+      display: (level) => level.name,
     );
 
-    final preset = await commander.select<PresetContract>(
+    final preset = await _commander.select<PresetContract>(
       'Choose your project preset',
       options: [SlimPreset(), BasicPreset(), HexagonalPreset()],
-      onDisplay: (preset) => preset.name,
-      placeholder: 'search preset…',
+      display: (preset) => preset.name,
     );
 
-    final task = await commander.task();
-
-    await task.step(
+    await runTask(
+      _commander,
       'Creating project…',
-      callback: () => writeProject(directory, preset, (
+      () => writeProject(directory, preset, (
         name: projectName,
-        token: token ?? '',
+        token: token,
         useHmr: useHmr,
         logLevel: logLevel,
       )),
     );
 
-    final pubGet = await task.step(
+    final pubGet = await runTask(
+      _commander,
       'Fetching dependencies…',
-      callback: () => Process.run(
+      () => Process.run(
         'dart',
         ['pub', 'get'],
         workingDirectory: directory.path,
@@ -92,13 +87,13 @@ final class CreateProject implements CliCommandContract {
     );
 
     if (pubGet.exitCode != 0) {
-      task.error('Project created, but "dart pub get" failed');
+      _commander.error('Project created, but "dart pub get" failed');
       stderr.writeln(pubGet.stderr);
       exitCode = 1;
       return;
     }
 
-    task.success('Project created !');
+    _commander.success('Project created !');
     stdout
       ..writeln()
       ..writeln('  cd $projectName')
