@@ -1,4 +1,3 @@
-import 'package:commander_ui/commander_ui.dart';
 import 'package:mansion/mansion.dart';
 import 'package:mineral_cli/src/domain/contracts/cli_command_contract.dart';
 import 'package:mineral_cli/src/domain/entities/cli_command.dart';

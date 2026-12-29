@@ -1,7 +1,6 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:commander_ui/commander_ui.dart';
+import 'package:commander_ui/prompt.dart';
 import 'package:mineral/utils.dart';
 import 'package:mineral_cli/src/application/generators/command_source.dart';
 import 'package:mineral_cli/src/application/prompts.dart';
@@ -26,8 +25,9 @@ typedef Action = ({ActionType action, String label});
 const _definitionFormats = ['.json', '.yaml', '.yml'];
 
 final class MakeCommand implements CliCommandContract {
-  final _commander = Commander(level: Level.verbose);
-  late ScreenManager _screenManager;
+  final InlineCommander _commander;
+
+  MakeCommand(this._commander);
 
   @override
   String get name => 'make:command';
@@ -47,15 +47,12 @@ final class MakeCommand implements CliCommandContract {
 
   @override
   Future<void> handle(List<MineralCommand> _, List<String> arguments) async {
-    _screenManager = _commander.screen(title: 'Creating command…');
-    _screenManager.enter();
-
     _filename =
         (arguments.firstOrNull ??
-                await _commander.ask<String>(
+                await _commander.ask(
                   'Enter the command filename',
                   defaultValue: 'foo_command',
-                  validate: (validator) => validator.notEmpty(),
+                  validate: notEmpty,
                 ))
             .snakeCase;
 
@@ -67,8 +64,7 @@ final class MakeCommand implements CliCommandContract {
     final commandType = await _commander.select<CommandType>(
       'What type of command would you like to create ?',
       options: CommandType.values,
-      onDisplay: (type) => type.label,
-      placeholder: 'search…',
+      display: (type) => type.label,
     );
 
     return switch (commandType) {
@@ -78,14 +74,14 @@ final class MakeCommand implements CliCommandContract {
   }
 
   Future<void> _buildDeclaration() async {
-    _commandName = await _commander.ask<String>(
+    _commandName = await _commander.ask(
       'Enter the command name',
-      validate: (validator) => validator.notEmpty(),
+      validate: notEmpty,
     );
 
-    _commandDescription = await _commander.ask<String>(
+    _commandDescription = await _commander.ask(
       'Enter the description',
-      validate: (validator) => validator.notEmpty(),
+      validate: notEmpty,
     );
 
     await _drawMenu();
@@ -99,8 +95,7 @@ final class MakeCommand implements CliCommandContract {
         (action: ActionType.addSubCommand, label: 'Add subcommand'),
         (action: ActionType.build, label: 'Generate command'),
       ],
-      onDisplay: (e) => e.label,
-      placeholder: 'search…',
+      display: (e) => e.label,
     );
 
     return switch (action.action) {
@@ -113,29 +108,27 @@ final class MakeCommand implements CliCommandContract {
   Future<void> _addGroup() async {
     final title = await _commander.ask(
       'Enter the group name',
-      validate: (validator) => validator.notEmpty(),
+      validate: notEmpty,
     );
-
-    stdout.writeln();
 
     final description = await _commander.ask(
       'Enter the group description',
-      validate: (validator) => validator.notEmpty(),
+      validate: notEmpty,
     );
 
-    _groups.add((label: title!, description: description!, commands: []));
+    _groups.add((label: title, description: description, commands: []));
     await _drawMenu();
   }
 
   Future<void> _addSubCommand() async {
     final name = await _commander.ask(
       'Enter the subcommand name',
-      validate: (validator) => validator.notEmpty(),
+      validate: notEmpty,
     );
 
     final description = await _commander.ask(
       'Enter the subcommand description',
-      validate: (validator) => validator.notEmpty(),
+      validate: notEmpty,
     );
 
     if (_groups.isNotEmpty) {
@@ -145,17 +138,17 @@ final class MakeCommand implements CliCommandContract {
           (label: 'No group', description: 'No group', commands: []),
           ..._groups,
         ],
-        onDisplay: (element) => element.label,
-        placeholder: 'search a group…',
+        display: (element) => element.label,
+        filterable: true,
       );
 
       if (group.label != 'No group') {
-        group.commands.add((label: name!, description: description!));
+        group.commands.add((label: name, description: description));
       } else {
-        _subCommands.add((label: name!, description: description!));
+        _subCommands.add((label: name, description: description));
       }
     } else {
-      _subCommands.add((label: name!, description: description!));
+      _subCommands.add((label: name, description: description));
     }
 
     await _drawMenu();
@@ -184,7 +177,6 @@ final class MakeCommand implements CliCommandContract {
     ];
 
     if (sourceFiles.isEmpty) {
-      _screenManager.leave();
       _commander.error(
         'No JSON or YAML file found in the "commands" and "lib" directories',
       );
@@ -195,8 +187,8 @@ final class MakeCommand implements CliCommandContract {
     final sourceFile = await _commander.select<File>(
       'What is the source file for your command ?',
       options: sourceFiles,
-      onDisplay: (file) => file.path,
-      placeholder: 'search…',
+      display: (file) => file.path,
+      filterable: true,
     );
 
     // JSON is valid YAML, one parser reads both.
@@ -216,21 +208,18 @@ final class MakeCommand implements CliCommandContract {
   }
 
   Future<void> _createFileInDisk(String Function() buildSource) async {
-    _screenManager.leave();
-    final task = await _commander.task();
-
     try {
-      final file = await task.step(
+      final file = await runTask(
+        _commander,
         'Creating file…',
-        callback: () => createSourceFile(_location, _filename, buildSource()),
+        () => createSourceFile(_location, _filename, buildSource()),
       );
 
-      task.success('Command created successfully in ${file.path}');
+      _commander.success('Command created successfully in ${file.path}');
       stdout
         ..writeln()
         ..writeln('  client.register($_className.new);');
-    } catch (error) {
-      task.error('An error occurred while creating the file: $error');
+    } on Exception {
       exitCode = 1;
     }
   }

@@ -1,7 +1,6 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:commander_ui/commander_ui.dart';
+import 'package:commander_ui/prompt.dart';
 import 'package:mineral_cli/src/application/generators/provider_source.dart';
 import 'package:mineral_cli/src/application/prompts.dart';
 import 'package:mineral_cli/src/domain/contracts/cli_command_contract.dart';
@@ -9,7 +8,9 @@ import 'package:mineral_cli/src/domain/entities/cli_command.dart';
 import 'package:recase/recase.dart';
 
 final class MakeProvider implements CliCommandContract {
-  final _commander = Commander();
+  final InlineCommander _commander;
+
+  MakeProvider(this._commander);
 
   @override
   String get name => 'make:provider';
@@ -21,9 +22,9 @@ final class MakeProvider implements CliCommandContract {
   Future<void> handle(List<MineralCommand> _, List<String> arguments) async {
     final filename =
         (arguments.firstOrNull ??
-                await _commander.ask<String>(
+                await _commander.ask(
                   'Enter the provider name',
-                  validate: (validator) => validator.notEmpty(),
+                  validate: notEmpty,
                 ))
             .snakeCase;
 
@@ -33,24 +34,22 @@ final class MakeProvider implements CliCommandContract {
     );
 
     final className = '${filename.pascalCase}Provider';
-    final task = await _commander.task();
-
     try {
-      final file = await task.step(
+      final file = await runTask(
+        _commander,
         'Building provider class…',
-        callback: () => createSourceFile(
+        () => createSourceFile(
           location,
           '${filename}_provider',
           buildProviderSource(className: className),
         ),
       );
 
-      task.success('Provider created successfully in ${file.path}');
+      _commander.success('Provider created successfully in ${file.path}');
       stdout
         ..writeln()
         ..writeln('  ClientBuilder().registerProvider($className.new)');
-    } catch (error) {
-      task.error('An error occurred while creating the file: $error');
+    } on Exception {
       exitCode = 1;
     }
   }

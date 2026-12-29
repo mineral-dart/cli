@@ -1,3 +1,9 @@
+## 2.0.2
+
+- Upgrade `commander_ui` to 3.0: the questions have a new look, and Ctrl+C leaves without an error
+- Show a message instead of a stack trace when a question is asked without a terminal
+- Add an example
+
 ## 2.0.1
 
 - Show `Declaration` and `Definition` in `make:command` instead of the names of the enum values
